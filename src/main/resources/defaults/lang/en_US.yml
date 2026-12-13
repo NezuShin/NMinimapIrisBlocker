@@ -14,6 +14,7 @@ list_players_entry: "<#008f9a>{player}"
 player_not_found: "<red>Player not found!"
 probe_resolved_translations: "<#008f9a>Resolved translations:"
 probe_resolved_translations_entry: "<#08c0c2>{translation}<#008f9a>=<#08c0c2>{resolved}"
+probe_bypass_channel: "<#008f9a>Restrictions not applied, player listens on <#08c0c2>{channel}"
 probe_start: "<#008f9a>Starting check..."
 probe_result_header: "<#008f9a>Player check result: <#08c0c2>{result}"
 

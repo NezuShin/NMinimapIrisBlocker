@@ -10,6 +10,11 @@ blocked-commands:
 restricted-translations:
   - 'iris.shaders.reloaded'
 
+#Players listening on any of these plugin channels are not restricted.
+#stitch:installed is registered by Stitch mod (0.6.6+, Fabric), which makes minimap work with shaders.
+bypass-channels:
+  - 'stitch:installed'
+
 
 #How much wait after player join?
 #0 is instant check.

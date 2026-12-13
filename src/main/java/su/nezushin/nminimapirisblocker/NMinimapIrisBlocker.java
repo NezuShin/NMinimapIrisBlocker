@@ -101,7 +101,10 @@ public final class NMinimapIrisBlocker extends JavaPlugin {
                                                 .map(i -> i.getKey() + "=" + i.getValue())
                                                 .reduce("", (first, second) ->
                                                         first + "\n" + second));
-                            if (!p.hasPermission("nminimap.skip-check"))
+                            var bypassChannel = getBypassChannel(p);
+                            if (bypassChannel != null)
+                                NMinimapIrisBlocker.getInstance().getLogger().info(p.getName() + " listens on " + bypassChannel + ", restrictions not applied");
+                            else if (!p.hasPermission("nminimap.skip-check"))
                                 NMinimapIrisBlocker.getInstance().getBlockedPlayers().add(p);
                         }
                         Bukkit.getPluginManager().callEvent(new AsyncPlayerCheckDoneEvent(p, result, cause));
@@ -112,6 +115,18 @@ public final class NMinimapIrisBlocker extends JavaPlugin {
                 });
 
         return future;
+    }
+
+    /**
+     * Get first plugin channel from bypass-channels config the player listens on
+     *
+     * @param p player
+     * @return channel or null
+     */
+    public String getBypassChannel(Player p) {
+        return p.getListeningPluginChannels().stream()
+                .filter(Config.bypassChannels::contains)
+                .findFirst().orElse(null);
     }
 
     public static NMinimapIrisBlocker getInstance() {

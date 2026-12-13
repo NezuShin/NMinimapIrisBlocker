@@ -7,6 +7,7 @@ Translation-resolve-method mods detector. Designed to use with [NMinimap](https:
 
 - Configurable mod list (via `restricted-translations` config property)
 - Configurable blocked commands for players with these mods installed.
+- No restrictions for players with [Stitch](https://github.com/AshleyThew/stitch) mod, which makes minimap work with shaders (via `bypass-channels` config property)
 - On-join check for players
 - Automatic NMinimap disable for players with restrictions
 

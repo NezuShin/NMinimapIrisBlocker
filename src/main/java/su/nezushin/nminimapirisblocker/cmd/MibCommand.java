@@ -12,6 +12,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import su.nezushin.nminimapirisblocker.NMinimapIrisBlocker;
 import su.nezushin.nminimapirisblocker.api.ProbeCause;
+import su.nezushin.nminimapirisblocker.checker.CheckResult;
 import su.nezushin.nminimapirisblocker.util.config.Message;
 
 import java.util.List;
@@ -54,6 +55,10 @@ public class MibCommand implements CommandExecutor, TabCompleter {
                             result.resolved().forEach((a, b) -> {
                                 Message.probe_resolved_translations_entry.replace("{translation}", a, "{resolved}", b).send(sender);
                             });
+
+                            var bypassChannel = NMinimapIrisBlocker.getInstance().getBypassChannel(target);
+                            if (result.result() == CheckResult.HAVE_RESTRICTED && bypassChannel != null)
+                                Message.probe_bypass_channel.replace("{channel}", bypassChannel).send(sender);
                         } catch (Exception ex) {
                             ex.printStackTrace();
                         }

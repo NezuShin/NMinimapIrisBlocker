@@ -20,7 +20,7 @@ import java.util.List;
 
 public enum Message {
 
-    delete_mods_to_access_the_command, list_players_header, list_players_entry, player_not_found, probe_result_header, probe_resolved_translations, probe_resolved_translations_entry, probe_start, reload_start, reload_complete, reload_failed,
+    delete_mods_to_access_the_command, list_players_header, list_players_entry, player_not_found, probe_result_header, probe_resolved_translations, probe_resolved_translations_entry, probe_bypass_channel, probe_start, reload_start, reload_complete, reload_failed,
     have_restricted, timeout, success, help, insufficient_permissions;
     private List<String> message;
 

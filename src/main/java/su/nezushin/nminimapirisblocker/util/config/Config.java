@@ -18,6 +18,8 @@ public class Config {
 
     public static List<String> restrictedTranslations = new ArrayList<>();
 
+    public static List<String> bypassChannels = new ArrayList<>();
+
     public static String langName, backend;
 
     public static int checkDelay, timeoutRetryDelay, maxRetries;
@@ -54,6 +56,7 @@ public class Config {
 
         blockedCommands = config.getStringList("blocked-commands");
         restrictedTranslations = config.getStringList("restricted-translations");
+        bypassChannels = config.getStringList("bypass-channels");
 
         checkDelay = config.getInt("check-delay", 0);
 
