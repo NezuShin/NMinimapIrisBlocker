@@ -12,11 +12,13 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import su.nezushin.nminimapirisblocker.NMinimapIrisBlocker;
 import su.nezushin.nminimapirisblocker.api.ProbeCause;
-import su.nezushin.nminimapirisblocker.checker.CheckResult;
+import su.nezushin.nminimapirisblocker.restrictions.RestrictionRule;
+import su.nezushin.nminimapirisblocker.restrictions.RuleEvaluation;
 import su.nezushin.nminimapirisblocker.util.config.Message;
 
 import java.util.List;
 import java.util.logging.Level;
+import java.util.stream.Collectors;
 
 public class MibCommand implements CommandExecutor, TabCompleter {
 
@@ -30,8 +32,13 @@ public class MibCommand implements CommandExecutor, TabCompleter {
 
         if (args.length >= 1 && args[0].equalsIgnoreCase("players")) {
             Message.list_players_header.send(sender);
-            for (var i : NMinimapIrisBlocker.getInstance().getBlockedPlayers())
-                Message.list_players_entry.replace("{player}", i.getName()).send(sender);
+            var plugin = NMinimapIrisBlocker.getInstance();
+            for (var i : plugin.getBlockedPlayers()) {
+                String rules = plugin.getActiveRestrictions(i).stream()
+                        .map(RestrictionRule::id)
+                        .collect(Collectors.joining(", "));
+                Message.list_players_entry.replace("{player}", i.getName(), "{rules}", rules).send(sender);
+            }
 
             return true;
         } else if (args.length > 1 && args[0].equalsIgnoreCase("probe")) {
@@ -44,21 +51,47 @@ public class MibCommand implements CommandExecutor, TabCompleter {
             }
 
             Message.probe_start.send(sender);
-            NMinimapIrisBlocker.getInstance().probe(target, ProbeCause.COMMAND)
+            var plugin = NMinimapIrisBlocker.getInstance();
+            plugin.probe(target, ProbeCause.COMMAND)
                     .thenAccept(result -> {
                         try {
-
                             Message.probe_result_header.replace("{result}", Message.valueOf(result.result().name().toLowerCase()).asString()).send(sender);
-                            if (!result.resolved().isEmpty())
+
+                            String brand = result.clientBrand();
+                            if (brand != null && !brand.isEmpty()) {
+                                Message.probe_client_brand.replace("{brand}", brand).send(sender);
+                            }
+
+                            if (!result.resolved().isEmpty()) {
                                 Message.probe_resolved_translations.send(sender);
+                            }
 
                             result.resolved().forEach((a, b) -> {
                                 Message.probe_resolved_translations_entry.replace("{translation}", a, "{resolved}", b).send(sender);
                             });
 
-                            var bypassChannel = NMinimapIrisBlocker.getInstance().getBypassChannel(target);
-                            if (result.result() == CheckResult.HAVE_RESTRICTED && bypassChannel != null)
-                                Message.probe_bypass_channel.replace("{channel}", bypassChannel).send(sender);
+                            List<RuleEvaluation> active = result.activeRestrictions();
+                            List<RuleEvaluation> neutralized = result.neutralizedRestrictions();
+
+                            if (!active.isEmpty()) {
+                                Message.probe_active_restrictions.send(sender);
+                                for (RuleEvaluation eval : active) {
+                                    Message.probe_active_restrictions_entry
+                                            .replace("{rule}", eval.rule().id(), "{reason}", eval.detectedBy())
+                                            .send(sender);
+                                }
+                            }
+
+                            if (!neutralized.isEmpty()) {
+                                Message.probe_neutralized_restrictions.send(sender);
+                                for (RuleEvaluation eval : neutralized) {
+                                    Message.probe_neutralized_restrictions_entry
+                                            .replace("{rule}", eval.rule().id(),
+                                                    "{reason}", eval.detectedBy(),
+                                                    "{neutralizer}", eval.neutralizedBy())
+                                            .send(sender);
+                                }
+                            }
                         } catch (Exception ex) {
                             ex.printStackTrace();
                         }

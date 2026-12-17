@@ -4,13 +4,12 @@ import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import su.nezushin.nminimapirisblocker.NMinimapIrisBlocker;
 import su.nezushin.nminimapirisblocker.checker.impl.PacketeventsPacketHandler;
-import su.nezushin.nminimapirisblocker.checker.impl.ProtocolLibPacketHandler;
 import su.nezushin.nminimapirisblocker.checker.interfaces.Callback;
 import su.nezushin.nminimapirisblocker.checker.interfaces.PacketHandler;
-import su.nezushin.nminimapirisblocker.checker.records.PacketData;
 import su.nezushin.nminimapirisblocker.checker.records.CheckData;
+import su.nezushin.nminimapirisblocker.checker.records.PacketData;
+import su.nezushin.nminimapirisblocker.restrictions.ClientBrandTracker;
 import su.nezushin.nminimapirisblocker.util.RunningTask;
-import su.nezushin.nminimapirisblocker.util.config.Config;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -21,40 +20,36 @@ import java.util.concurrent.ConcurrentHashMap;
 
 public class SignChecker {
 
-    private Map<Player, RunningTask> timeouts = new ConcurrentHashMap<>();
+    private final Map<Player, RunningTask> timeouts = new ConcurrentHashMap<>();
 
-    private Map<Player, Callback<List<String>>> callbacks = new ConcurrentHashMap<>();
+    private final Map<Player, Callback<List<String>>> callbacks = new ConcurrentHashMap<>();
 
     private PacketHandler packetHandler;
 
     public boolean register() {
-        boolean protocolLibInstalled = Bukkit.getPluginManager().isPluginEnabled("ProtocolLib");
-        boolean packetEventsInstalled = Bukkit.getPluginManager().isPluginEnabled("packetevents");
+        return register(null);
+    }
 
-        boolean preferPacketEvents = Config.backend != null
-                && Config.backend.equalsIgnoreCase("PacketEvents");
-
-        if (protocolLibInstalled && packetEventsInstalled) {
-            packetHandler = preferPacketEvents
-                    ? PacketeventsPacketHandler.create()
-                    : new ProtocolLibPacketHandler();
-        } else if (protocolLibInstalled) {
-            packetHandler = new ProtocolLibPacketHandler();
-        } else if (packetEventsInstalled) {
-            packetHandler = PacketeventsPacketHandler.create();
-        } else {
+    public boolean register(ClientBrandTracker brandTracker) {
+        if (!Bukkit.getPluginManager().isPluginEnabled("packetevents")) {
             return false;
         }
 
-        String backendName = packetHandler instanceof PacketeventsPacketHandler ? "PacketEvents" : "ProtocolLib";
-        NMinimapIrisBlocker.getInstance().getLogger().info(backendName + " selected as packet backend");
-
-        packetHandler.register(this::onAnvilPacketReceive);
+        packetHandler = PacketeventsPacketHandler.create();
+        packetHandler.register(this::onAnvilPacketReceive, brandTracker);
         return true;
+    }
+
+    public boolean isProbing(Player p) {
+        return callbacks.containsKey(p);
     }
 
     public void clearPlayer(Player p) {
         callbacks.remove(p);
+        RunningTask timeout = timeouts.remove(p);
+        if (timeout != null) {
+            timeout.cancel();
+        }
     }
 
     public void unregister() {
@@ -68,8 +63,11 @@ public class SignChecker {
             callback.run(data.translations());
     }
 
-
     public CompletableFuture<CheckData> probe(Player p, List<String> checks) {
+        if (checks == null || checks.isEmpty()) {
+            return CompletableFuture.completedFuture(new CheckData(CheckResult.SUCCESS, Map.of()));
+        }
+
         var callback = new CompletableFuture<CheckData>();
 
         List<String> remainingChecks = new ArrayList<>(checks);
@@ -86,7 +84,7 @@ public class SignChecker {
         };
 
         Callback<List<String>> packetCallback = (List<String> translations) -> {
-            var timeout = timeouts.get(p);
+            var timeout = timeouts.remove(p);
             if (timeout != null) timeout.cancel();
             check(translations, currentTranslations, resolved);
             currentTranslations.clear();
@@ -104,7 +102,6 @@ public class SignChecker {
                 return;
             }
 
-
             callback.complete(new CheckData(CheckResult.SUCCESS, resolved));
         };
 
@@ -115,7 +112,6 @@ public class SignChecker {
         openAnvilEditor(p, remainingChecks, currentTranslations);
         return callback;
     }
-
 
     private static void check(List<String> translations, List<String> currentTranslations, Map<String, String> resolved) {
         if (translations.isEmpty() || currentTranslations.isEmpty())

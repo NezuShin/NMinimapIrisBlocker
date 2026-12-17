@@ -8,24 +8,27 @@ import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerRegisterChannelEvent;
 import su.nezushin.nminimapirisblocker.NMinimapIrisBlocker;
 import su.nezushin.nminimapirisblocker.api.ProbeCause;
+import su.nezushin.nminimapirisblocker.api.RestrictionChangeCause;
 import su.nezushin.nminimapirisblocker.api.events.AsyncPlayerCheckDoneEvent;
 import su.nezushin.nminimapirisblocker.checker.CheckResult;
 import su.nezushin.nminimapirisblocker.util.config.Config;
 
-import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 public class JoinQuitListener implements Listener {
 
-    Map<Player, Integer> retries = new HashMap<>();
+    private final Map<Player, Integer> retries = new ConcurrentHashMap<>();
 
     @EventHandler
     public void join(PlayerJoinEvent e) {
         var p = e.getPlayer();
 
-
         if (p.hasPermission("nminimap.skip-check"))
             return;
+
+        // Immediately evaluate brand/channel rules on join
+        NMinimapIrisBlocker.getInstance().reEvaluatePlayer(p, false, false, RestrictionChangeCause.JOIN);
 
         check(p, Config.checkDelay);
     }
@@ -45,6 +48,8 @@ public class JoinQuitListener implements Listener {
         if (!p.isOnline())
             return;
         Runnable run = () -> {
+            if (!p.isOnline())
+                return;
             NMinimapIrisBlocker.getInstance().probe(p, ProbeCause.JOIN);
         };
         if (retries.getOrDefault(p, 0) > Config.maxRetries)
@@ -57,17 +62,15 @@ public class JoinQuitListener implements Listener {
     //Older clients register channels after join, so the check may finish first
     @EventHandler
     public void registerChannel(PlayerRegisterChannelEvent e) {
-        if (!Config.bypassChannels.contains(e.getChannel()))
+        if (!Config.isRelevantChannel(e.getChannel()))
             return;
-        if (NMinimapIrisBlocker.getInstance().getBlockedPlayers().remove(e.getPlayer()))
-            NMinimapIrisBlocker.getInstance().getLogger().info(e.getPlayer().getName() + " listens on " + e.getChannel() + ", restrictions removed");
+        NMinimapIrisBlocker.getInstance().reEvaluatePlayer(e.getPlayer(), true, true, RestrictionChangeCause.CHANNEL_REGISTER);
     }
 
     @EventHandler
     public void quit(PlayerQuitEvent e) {
         var p = e.getPlayer();
         retries.remove(p);
-        NMinimapIrisBlocker.getInstance().getBlockedPlayers().remove(p);
-        NMinimapIrisBlocker.getInstance().getChecker().clearPlayer(p);
+        NMinimapIrisBlocker.getInstance().clearPlayer(p);
     }
 }

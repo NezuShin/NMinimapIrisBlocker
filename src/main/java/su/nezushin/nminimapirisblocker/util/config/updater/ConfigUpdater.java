@@ -333,7 +333,7 @@ public class ConfigUpdater {
      */
     private static void writeIgnoredValue(Yaml yaml, Object toWrite, StringBuilder ignoredBuilder, String indents) {
         String yml = yaml.dump(toWrite);
-        if (toWrite instanceof Collection) {
+        if (toWrite instanceof Collection && !((Collection<?>) toWrite).isEmpty()) {
             ignoredBuilder.append("\n").append(addIndentation(yml, indents)).append("\n");
         } else {
             ignoredBuilder.append(" ").append(yml);

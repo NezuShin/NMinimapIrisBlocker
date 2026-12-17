@@ -1,19 +1,73 @@
 language: en_US
 
+#Default list of blocked commands for rules that do not define their own 'blocked-commands'.
 blocked-commands:
   - minimap
   - mm
 
 
-#You can add your own translations from any mods.
-#Unpack .jar mod as zip archive and go to the assets/<mod_name>/lang directory and take any string from json files.
-restricted-translations:
-  - 'iris.shaders.reloaded'
+#Restriction rules. Each entry defines a mod or client to restrict, and optional conditions that neutralize it.
+#You can detect mods/clients by:
+#  - translations: unpack mod .jar as zip archive and take any key from assets/<mod_name>/lang/*.json
+#  - channels: plugin channels the client listens on (e.g. 'stitch:installed')
+#  - brands: client brand (minecraft:brand), case-insensitive, supports '*' wildcards (e.g. 'horizon*', 'geyser*')
+#Each rule can optionally define:
+#  - neutralized-by: translations / channels / brands that cancel THIS restriction
+#  - blocked-commands: independent list of blocked commands for this rule (defaults to top-level blocked-commands)
+#  - message: custom MiniMessage string or list sent when a blocked command is used (defaults to lang file)
+restrictions:
+  iris:
+    translations:
+      - 'iris.shaders.reloaded'
+    neutralized-by:
+      #stitch:installed is registered by Stitch mod (0.6.6+, Fabric), which makes minimap work with shaders.
+      channels:
+        - 'stitch:installed'
+      translations: []
+      brands: []
+    blocked-commands:
+      - minimap
+      - mm
+    message: "<red>Iris does not support vanilla shaders, so the minimap will not work. Install <click:open_url:'https://github.com/AshleyThew/stitch'><#08c0c2><u>Stitch</u></#08c0c2></click> to add compatibility, or remove Iris and rejoin."
 
-#Players listening on any of these plugin channels are not restricted.
-#stitch:installed is registered by Stitch mod (0.6.6+, Fabric), which makes minimap work with shaders.
-bypass-channels:
-  - 'stitch:installed'
+  #VulkanMod replaces OpenGL with Vulkan and does not support vanilla GLSL core shaders (rendertype_text.vsh/fsh).
+  vulkanmod:
+    translations:
+      - 'vulkanmod.options.device'
+    neutralized-by:
+      channels: []
+      translations: []
+      brands: []
+    blocked-commands:
+      - minimap
+      - mm
+    message: "<red>VulkanMod does not support vanilla core shaders required for the minimap. Please remove VulkanMod and rejoin."
+
+  #Alternative/non-vanilla Minecraft clients (e.g. Rust/Vulkan, WebGL, clean-room, Bedrock bridge)
+  #that do not support vanilla GLSL core shaders (rendertype_text.vsh/fsh).
+  unsupported-clients:
+    brands:
+      #Rust-based Minecraft clients
+      - 'horizon*'
+      - 'pomme*'
+      - 'torch*'
+      - 'starling*'
+      - 'stevenarella*'
+      - 'leafish*'
+      #Other clean-room / WebGL / Bedrock bridge clients
+      - 'minosoft*'
+      - 'eaglercraft*'
+      - 'prismarine*'
+    channels: []
+    translations: []
+    neutralized-by:
+      channels: []
+      translations: []
+      brands: []
+    blocked-commands:
+      - minimap
+      - mm
+    message: "<red>Your Minecraft client does not support vanilla core shaders required for the minimap."
 
 
 #How much wait after player join?
@@ -29,10 +83,5 @@ retries:
   max-retries: 4
   #How much wait after failed try?
   delay: 10
-
-#What api use for packet manipulation?
-#ProtocolLib or PacketEvents
-#This setting is only applied when both plugins are installed
-backend: ProtocolLib
 
 log-resolved-translations: true

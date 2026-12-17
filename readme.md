@@ -5,9 +5,10 @@ Translation-resolve-method mods detector. Designed to use with [NMinimap](https:
 
 ### Features
 
-- Configurable mod list (via `restricted-translations` config property)
-- Configurable blocked commands for players with these mods installed.
-- No restrictions for players with [Stitch](https://github.com/AshleyThew/stitch) mod, which makes minimap work with shaders (via `bypass-channels` config property)
+- Configurable mod and client restriction rules (via `restrictions` section using translations, plugin channels, and client brands with `*` wildcards)
+- Per-rule neutralization (via `neutralized-by` using plugin channels, translations, or client brands — e.g., [Stitch](https://github.com/AshleyThew/stitch) mod neutralizing Iris shaders)
+- Independent `blocked-commands` and custom denial `message` per rule (with fallback to global defaults)
+- Automatic migration and backwards compatibility for legacy `restricted-translations` and `bypass-channels` configs
 - On-join check for players
 - Automatic NMinimap disable for players with restrictions
 
@@ -18,7 +19,7 @@ Translation-resolve-method mods detector. Designed to use with [NMinimap](https:
 
 ### Dependencies
 
-- [Packet events](https://www.spigotmc.org/resources/packetevents-api.80279/) or [ProtocolLib](https://www.spigotmc.org/resources/protocollib.1997/)
+- [PacketEvents](https://www.spigotmc.org/resources/packetevents-api.80279/)
 - [NMinimap](https://github.com/NezuShin/NMinimap) (Optional)
 
 ### Permissions
@@ -39,29 +40,45 @@ Plugin utilizes it - opens and closes sign menu when player joining.
 
 ### API
 
-Force probe player
+Force probe player:
 ```java
 public void myProbe(Player player) {
     NMinimapIrisBlocker.getInstance().probe(player, ProbeCause.CUSTOM)
             .thenAccept(result -> {
                 System.out.println("CHECK RESULT: " + result.result());
-                System.out.println("RESOLVED TRANSLATIONS");
-                System.out.println(result.resolved());
+                System.out.println("CLIENT BRAND: " + result.clientBrand());
+                System.out.println("RESOLVED TRANSLATIONS: " + result.resolved());
+                System.out.println("ACTIVE RESTRICTIONS: " + result.activeRestrictions());
+                System.out.println("NEUTRALIZED RESTRICTIONS: " + result.neutralizedRestrictions());
             });
 }
 ```
-Handle on-join check (to open menu for example)
+Query player restriction state:
+```java
+var api = NMinimapIrisBlocker.getInstance();
+boolean restricted = api.isRestricted(player);
+boolean blockedByIris = api.isRestrictedBy(player, "iris");
+String clientBrand = api.getClientBrand(player);
+List<RestrictionRule> activeRules = api.getActiveRestrictions(player);
+```
+Handle on-join check:
 ```java
 @EventHandler
 public void handleJoinCheck(AsyncPlayerCheckDoneEvent e) {
     if (!e.getCause().equals(ProbeCause.JOIN))
         return;
     var player = e.getPlayer();
-    System.out.println("CHECK RESULT: " + e.getResult().result());
-    System.out.println("RESOLVED TRANSLATIONS");
-    System.out.println(e.getResult().resolved());
-
-    player.openInventory(yourInventory);//etc
+    var data = e.getResult();
+    System.out.println("CHECK RESULT: " + data.result());
+    System.out.println("ACTIVE RESTRICTIONS: " + data.activeRestrictions());
+    System.out.println("NEUTRALIZED RESTRICTIONS: " + data.neutralizedRestrictions());
+}
+```
+React to restriction state changes (including late channel registration, brand updates, and reloads):
+```java
+@EventHandler
+public void handleRestrictionsChange(PlayerRestrictionsChangeEvent e) {
+    System.out.println(e.getPlayer().getName() + " changed (" + e.getCause() + "), restricted=" + e.isRestricted());
 }
 ```
 

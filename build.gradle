@@ -17,7 +17,6 @@ repositories {
         name = "papermc-repo"
         url = "https://repo.papermc.io/repository/maven-public/"
     }
-    maven { url "https://repo.dmulloy2.net/repository/public/" }
     maven { url = 'https://jitpack.io' }
 }
 
@@ -28,7 +27,6 @@ dependencies {
     compileOnly('net.kyori:adventure-text-minimessage:4.23.0')
     compileOnly('net.kyori:adventure-text-serializer-gson:4.23.0')
     compileOnly('net.kyori:adventure-text-serializer-legacy:4.23.0')
-    compileOnly('com.comphenix.protocol:ProtocolLib:5.3.0')
     compileOnly("com.github.NezuShin:AnvilORM:V1.0.2")
     compileOnly(files("F:\\minecraft-servers\\nminimap-tests\\spigot-1.21.11\\plugins\\NMinimapSPIGOT-1.21.11.jar"))
 }

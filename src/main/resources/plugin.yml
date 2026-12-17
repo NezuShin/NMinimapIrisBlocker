@@ -2,7 +2,7 @@ name: NMinimapIrisBlocker
 version: '1.0.2'
 main: su.nezushin.nminimapirisblocker.NMinimapIrisBlocker
 api-version: '1.21'
-softdepend: [packetevents, NMinimap, ProtocolLib]
+softdepend: [packetevents, NMinimap]
 commands:
   mib:
 

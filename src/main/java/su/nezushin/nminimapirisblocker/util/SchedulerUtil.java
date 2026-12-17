@@ -33,7 +33,9 @@ public class SchedulerUtil {
 
         @Override
         public RunningTask async(Runnable run, long delay) {
-            var task = Bukkit.getScheduler().runTaskLaterAsynchronously(NMinimapIrisBlocker.getInstance(), run, delay);
+            var task = delay <= 0
+                    ? Bukkit.getScheduler().runTaskAsynchronously(NMinimapIrisBlocker.getInstance(), run)
+                    : Bukkit.getScheduler().runTaskLaterAsynchronously(NMinimapIrisBlocker.getInstance(), run, delay);
             return task::cancel;
         }
 
@@ -68,11 +70,10 @@ public class SchedulerUtil {
 
         @Override
         public RunningTask async(Runnable run, long delay) {
-            var task = Bukkit.getAsyncScheduler().runDelayed(NMinimapIrisBlocker.getInstance(), (ScheduledTask scheduledTask) -> {
-                        run.run();
-                    },
-                    delay * 50L, TimeUnit.MILLISECONDS
-            );
+            var task = delay <= 0
+                    ? Bukkit.getAsyncScheduler().runNow(NMinimapIrisBlocker.getInstance(), (ScheduledTask scheduledTask) -> run.run())
+                    : Bukkit.getAsyncScheduler().runDelayed(NMinimapIrisBlocker.getInstance(), (ScheduledTask scheduledTask) -> run.run(),
+                            delay * 50L, TimeUnit.MILLISECONDS);
             return task::cancel;
         }
 
