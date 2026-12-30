@@ -5,10 +5,10 @@ Translation-resolve-method mods detector. Designed to use with [NMinimap](https:
 
 ### Features
 
-- Configurable mod and client restriction rules (via `restrictions` section using translations, plugin channels, and client brands with `*` wildcards)
+- Configurable mod and client restriction rules (via `restrictions` section using translations, plugin channels, and client brands with `*` wildcards, plus per-rule `enabled` toggles)
 - Per-rule neutralization (via `neutralized-by` using plugin channels, translations, or client brands — e.g., [Stitch](https://github.com/AshleyThew/stitch) mod neutralizing Iris shaders)
 - Independent `blocked-commands` and custom denial `message` per rule (with fallback to global defaults)
-- Automatic migration and backwards compatibility for legacy `restricted-translations` and `bypass-channels` configs
+- Versioned automatic config migrations (`config-version`, with automatic `.bak` backup) and safe auto-updates for bundled and custom language files (`auto-update-config`)
 - On-join check for players
 - Automatic NMinimap disable for players with restrictions
 

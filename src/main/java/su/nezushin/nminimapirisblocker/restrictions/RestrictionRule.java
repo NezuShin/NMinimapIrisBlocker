@@ -11,6 +11,7 @@ import java.util.Map;
 public class RestrictionRule {
 
     private final String id;
+    private final boolean enabled;
     private final MatchCriteria detect;
     private final MatchCriteria neutralizedBy;
     private final List<String> blockedCommands;
@@ -23,7 +24,19 @@ public class RestrictionRule {
             List<String> blockedCommands,
             List<String> message
     ) {
+        this(id, true, detect, neutralizedBy, blockedCommands, message);
+    }
+
+    public RestrictionRule(
+            String id,
+            boolean enabled,
+            MatchCriteria detect,
+            MatchCriteria neutralizedBy,
+            List<String> blockedCommands,
+            List<String> message
+    ) {
         this.id = id;
+        this.enabled = enabled;
         this.detect = detect == null ? MatchCriteria.EMPTY : detect;
         this.neutralizedBy = neutralizedBy == null ? MatchCriteria.EMPTY : neutralizedBy;
         this.blockedCommands = blockedCommands == null
@@ -34,6 +47,10 @@ public class RestrictionRule {
 
     public String id() {
         return id;
+    }
+
+    public boolean enabled() {
+        return enabled;
     }
 
     public MatchCriteria detect() {

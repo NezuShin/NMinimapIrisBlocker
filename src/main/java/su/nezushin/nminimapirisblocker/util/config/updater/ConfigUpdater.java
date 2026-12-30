@@ -16,6 +16,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.*;
+import java.util.function.Supplier;
 
 public class ConfigUpdater {
 
@@ -50,15 +51,31 @@ public class ConfigUpdater {
      *                     is a directory rather than a regular file, or for some other reason cannot be opened for reading.
      */
     public static void update(Plugin plugin, String resourceName, File toUpdate, List<String> ignoredSections) throws IOException {
+        update(() -> plugin.getResource(resourceName), resourceName, toUpdate, ignoredSections);
+    }
+
+    public static void update(Supplier<InputStream> resourceSupplier, String resourceName, File toUpdate, String... ignoredSections) throws IOException {
+        update(resourceSupplier, resourceName, toUpdate, Arrays.asList(ignoredSections));
+    }
+
+    public static void update(Supplier<InputStream> resourceSupplier, String resourceName, File toUpdate, List<String> ignoredSections) throws IOException {
         Preconditions.checkArgument(toUpdate.exists(), "The toUpdate file doesn't exist!");
 
-        FileConfiguration defaultConfig = YamlConfiguration.loadConfiguration(new InputStreamReader(plugin.getResource(resourceName), DEFAULT_CHARSET));
-        FileConfiguration currentConfig = YamlConfiguration.loadConfiguration(Files.newBufferedReader(toUpdate.toPath(), DEFAULT_CHARSET));
+        FileConfiguration defaultConfig;
+        try (InputStream in = openResource(resourceSupplier, resourceName);
+             InputStreamReader reader = new InputStreamReader(in, DEFAULT_CHARSET)) {
+            defaultConfig = YamlConfiguration.loadConfiguration(reader);
+        }
+
+        FileConfiguration currentConfig;
+        try (BufferedReader reader = Files.newBufferedReader(toUpdate.toPath(), DEFAULT_CHARSET)) {
+            currentConfig = YamlConfiguration.loadConfiguration(reader);
+        }
+
         Map<String, String> comments =
                 parseCommentsFromFile(parseCommentsFromResource(
-                    new LinkedHashMap<>(), plugin, resourceName, defaultConfig),
-                        plugin, toUpdate, currentConfig);
-        //parseComments(parseComments(new LinkedHashMap<>(), plugin, resourceName, defaultConfig), plugin, );
+                    new LinkedHashMap<>(), resourceSupplier, resourceName, defaultConfig),
+                        toUpdate, currentConfig);
 
         Map<String, String> ignoredSectionsValues = parseIgnoredSections(toUpdate, comments, ignoredSections == null ? Collections.emptyList() : ignoredSections);
         // will write updated config file "contents" to a string
@@ -70,6 +87,14 @@ public class ConfigUpdater {
         if (!value.equals(new String(Files.readAllBytes(toUpdatePath), DEFAULT_CHARSET))) { // if updated contents are not the same as current file contents, update
             Files.write(toUpdatePath, value.getBytes(DEFAULT_CHARSET));
         }
+    }
+
+    private static InputStream openResource(Supplier<InputStream> resourceSupplier, String resourceName) {
+        InputStream in = resourceSupplier.get();
+        if (in == null) {
+            throw new IllegalArgumentException("Embedded resource '" + resourceName + "' not found");
+        }
+        return in;
     }
 
     /**
@@ -119,25 +144,26 @@ public class ConfigUpdater {
     }
 
 
-    private static Map<String, String> parseCommentsFromResource(Map<String, String> comments, Plugin plugin, String resourceName, FileConfiguration defaultConfig) throws IOException {
-        // ;
-        return parseComments(comments, plugin, new BufferedReader(new InputStreamReader(plugin.getResource(resourceName), DEFAULT_CHARSET)), defaultConfig);
+    private static Map<String, String> parseCommentsFromResource(Map<String, String> comments, Supplier<InputStream> resourceSupplier, String resourceName, FileConfiguration defaultConfig) throws IOException {
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(openResource(resourceSupplier, resourceName), DEFAULT_CHARSET))) {
+            return parseComments(comments, reader, defaultConfig);
+        }
     }
 
-    private static Map<String, String> parseCommentsFromFile(Map<String, String> comments, Plugin plugin, File toUpdate, FileConfiguration toUpdateConfig) throws IOException {
-        //
-        return parseComments(comments, plugin, new BufferedReader(new InputStreamReader(new FileInputStream(toUpdate), DEFAULT_CHARSET)), toUpdateConfig);
+    private static Map<String, String> parseCommentsFromFile(Map<String, String> comments, File toUpdate, FileConfiguration toUpdateConfig) throws IOException {
+        try (BufferedReader reader = Files.newBufferedReader(toUpdate.toPath(), DEFAULT_CHARSET)) {
+            return parseComments(comments, reader, toUpdateConfig);
+        }
     }
 
     /**
-     * Parses comments from the YAML resource file inside the JAR and returns a map of key-comment pairs.
+     * Parses comments from a YAML reader and returns a map of key-comment pairs.
      *
-     * @param plugin        the main class instance where you extend JavaPlugin.
-     * @param defaultConfig the FileConfiguration representing the YAML file inside the JAR.
+     * @param defaultConfig the FileConfiguration representing the YAML structure.
      * @return a map containing key-comment pairs. If a key doesn't have any comments, it won't be included in the map.
-     * @throws IOException if an I/O error occurs while writing the comments.
+     * @throws IOException if an I/O error occurs while reading the comments.
      */
-    private static Map<String, String> parseComments(Map<String, String> comments, Plugin plugin, BufferedReader reader, FileConfiguration defaultConfig) throws IOException {
+    private static Map<String, String> parseComments(Map<String, String> comments, BufferedReader reader, FileConfiguration defaultConfig) throws IOException {
         //keys are in order
         List<String> keys = new ArrayList<>(defaultConfig.getKeys(true));
         StringBuilder commentBuilder = new StringBuilder();
@@ -209,9 +235,17 @@ public class ConfigUpdater {
         DumperOptions options = new DumperOptions();
         options.setLineBreak(DumperOptions.LineBreak.UNIX);
         options.setDefaultFlowStyle(DumperOptions.FlowStyle.BLOCK);
+        options.setAllowUnicode(true);
+        options.setSplitLines(false);
         Yaml yaml = new Yaml(new YamlConstructor(), new YamlRepresenter(), options);
 
-        Map<Object, Object> root = (Map<Object, Object>) yaml.load(new InputStreamReader(new FileInputStream(toUpdate), DEFAULT_CHARSET));
+        Map<Object, Object> root;
+        try (InputStreamReader reader = new InputStreamReader(new FileInputStream(toUpdate), DEFAULT_CHARSET)) {
+            root = (Map<Object, Object>) yaml.load(reader);
+        }
+        if (root == null) {
+            return ignoredSectionValues;
+        }
         ignoredSections.forEach(section -> {
             String[] split = section.split("[" + SEPARATOR + "]");
             String key = split[split.length - 1];
@@ -336,7 +370,12 @@ public class ConfigUpdater {
         if (toWrite instanceof Collection && !((Collection<?>) toWrite).isEmpty()) {
             ignoredBuilder.append("\n").append(addIndentation(yml, indents)).append("\n");
         } else {
-            ignoredBuilder.append(" ").append(yml);
+            String trimmed = yml.endsWith("\n") ? yml.substring(0, yml.length() - 1) : yml;
+            if (trimmed.contains("\n")) {
+                ignoredBuilder.append(" ").append(trimmed.replace("\n", "\n" + indents + "  ")).append("\n");
+            } else {
+                ignoredBuilder.append(" ").append(yml);
+            }
         }
     }
 
@@ -484,6 +523,7 @@ public class ConfigUpdater {
         DumperOptions dumperOptions = new DumperOptions();
         dumperOptions.setDefaultFlowStyle(DumperOptions.FlowStyle.BLOCK);
         dumperOptions.setAllowUnicode(true);
+        dumperOptions.setSplitLines(false);
 
         return new Yaml(dumperOptions);
     }

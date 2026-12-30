@@ -4,7 +4,7 @@ plugins {
 }
 
 group = 'su.nezushin'
-version = '1.0.2'
+version = '1.1.0'
 
 repositories {
     mavenCentral()
@@ -29,6 +29,15 @@ dependencies {
     compileOnly('net.kyori:adventure-text-serializer-legacy:4.23.0')
     compileOnly("com.github.NezuShin:AnvilORM:V1.0.2")
     compileOnly(files("F:\\minecraft-servers\\nminimap-tests\\spigot-1.21.11\\plugins\\NMinimapSPIGOT-1.21.11.jar"))
+
+    testImplementation("dev.folia:folia-api:1.21.11-R0.1-SNAPSHOT")
+    testImplementation(platform("org.junit:junit-bom:5.10.2"))
+    testImplementation("org.junit.jupiter:junit-jupiter")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+}
+
+test {
+    useJUnitPlatform()
 }
 
 tasks {

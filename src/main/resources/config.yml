@@ -1,3 +1,9 @@
+#Do not change this manually. Used for automatic config migrations.
+config-version: 2
+
+#Automatically migrate and update config.yml and language files when updating the plugin.
+auto-update-config: true
+
 language: en_US
 
 #Default list of blocked commands for rules that do not define their own 'blocked-commands'.
@@ -12,11 +18,13 @@ blocked-commands:
 #  - channels: plugin channels the client listens on (e.g. 'stitch:installed')
 #  - brands: client brand (minecraft:brand), case-insensitive, supports '*' wildcards (e.g. 'horizon*', 'geyser*')
 #Each rule can optionally define:
+#  - enabled: set to false to disable this rule without deleting it (defaults to true)
 #  - neutralized-by: translations / channels / brands that cancel THIS restriction
 #  - blocked-commands: independent list of blocked commands for this rule (defaults to top-level blocked-commands)
 #  - message: custom MiniMessage string or list sent when a blocked command is used (defaults to lang file)
 restrictions:
   iris:
+    enabled: true
     translations:
       - 'iris.shaders.reloaded'
     neutralized-by:
@@ -32,6 +40,7 @@ restrictions:
 
   #VulkanMod replaces OpenGL with Vulkan and does not support vanilla GLSL core shaders (rendertype_text.vsh/fsh).
   vulkanmod:
+    enabled: true
     translations:
       - 'vulkanmod.options.device'
     neutralized-by:
@@ -46,6 +55,7 @@ restrictions:
   #Alternative/non-vanilla Minecraft clients (e.g. Rust/Vulkan, WebGL, clean-room, Bedrock bridge)
   #that do not support vanilla GLSL core shaders (rendertype_text.vsh/fsh).
   unsupported-clients:
+    enabled: true
     brands:
       #Rust-based Minecraft clients
       - 'horizon*'

@@ -15,8 +15,15 @@ import su.nezushin.nminimapirisblocker.util.config.updater.ConfigUpdater;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Function;
+import java.util.logging.Logger;
 
 public enum Message {
 
@@ -26,11 +33,13 @@ public enum Message {
     probe_neutralized_restrictions, probe_neutralized_restrictions_entry,
     probe_start, reload_start, reload_complete, reload_failed,
     have_restricted, timeout, success, help, insufficient_permissions;
-    private List<String> message;
 
+    private static final String DEFAULT_LANG = "en_US";
+    private static final String DEFAULT_LANG_RESOURCE = "defaults/lang/" + DEFAULT_LANG + ".yml";
+
+    private List<String> message = Lists.newArrayList();
 
     private static boolean isPaper;
-
 
     public static boolean isPaper() {
         return isPaper;
@@ -46,52 +55,157 @@ public enum Message {
     }
 
     public static void load() {
-        var file = getLangFile(Config.langName);
-
-        if (file == null) {
-            NMinimapIrisBlocker.getInstance().getLogger().severe("Language file for lang " + Config.langName + " is not found. Using en_US instead");
-            file = getLangFile("en_US");
-        }
-
-        loadFromFile(file);
+        var plugin = NMinimapIrisBlocker.getInstance();
+        load(
+                plugin.getDataFolder(),
+                Config.langName,
+                Config.autoUpdateConfig,
+                plugin::getResource,
+                plugin.getLogger()
+        );
     }
 
-    private static File getLangFile(String lang) {
-        var file = new File(NMinimapIrisBlocker.getInstance().getDataFolder(), "lang/" + lang + ".yml");
-        var resourcePath = "defaults/lang/" + lang + ".yml";
-        if (!file.exists()) {
-            try {
-                Config.copyDefaults(resourcePath, file, false);
-            } catch (IllegalArgumentException ex) {
-                return null;
+    public static void load(
+            File dataFolder,
+            String langName,
+            boolean autoUpdate,
+            Function<String, InputStream> resourceProvider,
+            Logger logger
+    ) {
+        FileConfiguration fallbackDefaults = loadYamlResource(resourceProvider, DEFAULT_LANG_RESOURCE);
 
+        var file = prepareLangFile(dataFolder, langName, autoUpdate, resourceProvider, logger);
+        if (file == null) {
+            if (logger != null) {
+                logger.severe("Language file for lang " + langName + " is not found. Using " + DEFAULT_LANG + " instead");
             }
-        } else {
-            try {
-                ConfigUpdater.update(NMinimapIrisBlocker.getInstance(), resourcePath, file);
-            } catch (IOException e) {
-                throw new RuntimeException(e);
+            file = prepareLangFile(dataFolder, DEFAULT_LANG, autoUpdate, resourceProvider, logger);
+        }
+
+        loadFromFile(file, fallbackDefaults);
+    }
+
+    public static File prepareLangFile(
+            File dataFolder,
+            String lang,
+            boolean autoUpdate,
+            Function<String, InputStream> resourceProvider,
+            Logger logger
+    ) {
+        var file = new File(dataFolder, "lang/" + lang + ".yml");
+        var resourcePath = "defaults/lang/" + lang + ".yml";
+        boolean hasBundled = hasResource(resourceProvider, resourcePath);
+
+        if (!file.exists()) {
+            if (!hasBundled) {
+                return null;
             }
+            copyResourceToFile(resourceProvider, resourcePath, file);
+            return file;
+        }
+
+        if (!autoUpdate) {
+            return file;
+        }
+
+        String templatePath = hasBundled ? resourcePath : DEFAULT_LANG_RESOURCE;
+        if (!hasResource(resourceProvider, templatePath)) {
+            return file;
+        }
+
+        try {
+            FileConfiguration templateConfig = loadYamlResource(resourceProvider, templatePath);
+            FileConfiguration currentConfig = YamlConfiguration.loadConfiguration(file);
+            List<String> missingKeys = new ArrayList<>();
+            for (String key : templateConfig.getKeys(true)) {
+                if (!templateConfig.isConfigurationSection(key) && !currentConfig.contains(key)) {
+                    missingKeys.add(key);
+                }
+            }
+
+            ConfigUpdater.update(() -> resourceProvider.apply(templatePath), templatePath, file);
+
+            if (!missingKeys.isEmpty() && logger != null) {
+                logger.info("Updated lang/" + lang + ".yml with " + missingKeys.size() + " new key(s)"
+                        + (hasBundled ? "" : " (from " + DEFAULT_LANG + " defaults)")
+                        + ": " + String.join(", ", missingKeys));
+            }
+        } catch (IOException e) {
+            throw new RuntimeException(e);
         }
 
         return file;
     }
 
-    private static void loadFromFile(File file) {
-        var config = YamlConfiguration.loadConfiguration(file);
-        for (var msg : Message.values())
-            msg.load(config);
+    private static boolean hasResource(Function<String, InputStream> resourceProvider, String resourcePath) {
+        try (InputStream in = resourceProvider.apply(resourcePath)) {
+            return in != null;
+        } catch (IOException ex) {
+            return false;
+        }
+    }
+
+    private static FileConfiguration loadYamlResource(Function<String, InputStream> resourceProvider, String resourcePath) {
+        try (InputStream in = resourceProvider.apply(resourcePath)) {
+            if (in == null) {
+                return new YamlConfiguration();
+            }
+            try (InputStreamReader reader = new InputStreamReader(in, StandardCharsets.UTF_8)) {
+                return YamlConfiguration.loadConfiguration(reader);
+            }
+        } catch (IOException ex) {
+            throw new RuntimeException(ex);
+        }
+    }
+
+    private static void copyResourceToFile(Function<String, InputStream> resourceProvider, String resourcePath, File dest) {
+        if (dest.getParentFile() != null) {
+            dest.getParentFile().mkdirs();
+        }
+        try (InputStream in = resourceProvider.apply(resourcePath)) {
+            if (in == null) {
+                throw new IllegalArgumentException("The embedded resource '" + resourcePath + "' cannot be found");
+            }
+            Files.copy(in, dest.toPath(), StandardCopyOption.REPLACE_EXISTING);
+        } catch (IOException ex) {
+            throw new RuntimeException(ex);
+        }
+    }
+
+    private static void loadFromFile(File file, FileConfiguration fallbackDefaults) {
+        var config = file != null && file.exists()
+                ? YamlConfiguration.loadConfiguration(file)
+                : new YamlConfiguration();
+        for (var msg : Message.values()) {
+            msg.load(config, fallbackDefaults);
+        }
     }
 
     public void load(FileConfiguration messages) {
+        load(messages, null);
+    }
+
+    public void load(FileConfiguration messages, FileConfiguration fallbackDefaults) {
         var path = this.name();
-        if (messages.isList(path)) {
-            message = messages.getStringList(path);
-        } else if (messages.isString(path)) {
-            message = Lists.newArrayList(messages.getString(path));
-        } else {
-            message = Lists.newArrayList();
+        List<String> loaded = readMessage(messages, path);
+        if (loaded == null && fallbackDefaults != null) {
+            loaded = readMessage(fallbackDefaults, path);
         }
+        message = loaded != null ? loaded : Lists.newArrayList();
+    }
+
+    private static List<String> readMessage(FileConfiguration cfg, String path) {
+        if (cfg == null || !cfg.contains(path)) {
+            return null;
+        }
+        if (cfg.isList(path)) {
+            return new ArrayList<>(cfg.getStringList(path));
+        }
+        if (cfg.isString(path)) {
+            String value = cfg.getString(path);
+            return value != null ? Lists.newArrayList(value) : Lists.newArrayList();
+        }
+        return null;
     }
 
     public void send(CommandSender p) {
