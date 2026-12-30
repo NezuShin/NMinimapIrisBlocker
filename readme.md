@@ -5,10 +5,9 @@ Translation-resolve-method mods detector. Designed to use with [NMinimap](https:
 
 ### Features
 
-- Configurable mod and client restriction rules (via `restrictions` section using translations, plugin channels, and client brands with `*` wildcards, plus per-rule `enabled` toggles)
-- Per-rule neutralization (via `neutralized-by` using plugin channels, translations, or client brands — e.g., [Stitch](https://github.com/AshleyThew/stitch) mod neutralizing Iris shaders)
+- Configurable mod and client restriction rules
+- Per-rule neutralization (using plugin channels, translations, or client brands — e.g., [Stitch](https://github.com/AshleyThew/stitch) mod neutralizing Iris shaders block)
 - Independent `blocked-commands` and custom denial `message` per rule (with fallback to global defaults)
-- Versioned automatic config migrations (`config-version`, with automatic `.bak` backup) and safe auto-updates for bundled and custom language files (`auto-update-config`)
 - On-join check for players
 - Automatic NMinimap disable for players with restrictions
 
@@ -36,7 +35,7 @@ Translation-resolve-method mods detector. Designed to use with [NMinimap](https:
 ### How does it work?
 
 Minecraft client can resolve translations components (e.g. `iris.shaders.reloaded`, `item.minecraft.diamond`, etc.). 
-Plugin utilizes it - opens and closes sign menu when player joining.
+Plugin utilizes it - opens and closes anvil menu with renamed item when player joining.\
 
 ### API
 
