@@ -1,5 +1,5 @@
 name: NMinimapIrisBlocker
-version: '${version}'
+version: '1.2.0'
 main: su.nezushin.nminimapirisblocker.NMinimapIrisBlocker
 api-version: '1.21'
 softdepend: [packetevents, NMinimap]
